@@ -1,0 +1,30 @@
+<mujoco model="SO-101 / slim can">
+  <include file="arm.xml"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic"/>
+  <statistic center="0.15 0 0.13" extent="0.48"/>
+  <visual><global azimuth="125" elevation="-22" offwidth="960" offheight="640"/></visual>
+  <asset>
+    <texture name="bench_grid" type="2d" builtin="checker" rgb1="0.23 0.25 0.28" rgb2="0.17 0.19 0.23" width="128" height="128"/>
+    <material name="bench" texture="bench_grid" texuniform="true" texrepeat="5 5"/>
+  </asset>
+  <worldbody>
+    <light pos="0.4 -0.3 0.85" dir="-0.3 0.2 -1" directional="true"/>
+    <camera name="bench_cam" pos="0.66 -0.54 0.38" xyaxes="0.75 0.66 0 -0.23 0.26 0.94"/>
+    <geom name="table" type="plane" size="0.7 0.7 0.05" material="bench"/>
+    <site name="start" pos="0.290 0 0.0005" type="cylinder" size="0.039 0.0005" rgba="0.23 0.42 0.82 0.7"/>
+    <site name="goal" pos="0.267 -0.138 0.0005" type="cylinder" size="0.041 0.0005" rgba="0.2 0.8 0.4 0.7"/>
+    <!-- Assumed empty 12 fl oz slim can: 58 mm OD, 155 mm tall, 15 g. -->
+    <body name="can" pos="0.290 0 0.0775">
+      <freejoint name="can_free"/>
+      <geom name="can_collision" type="cylinder" size="0.029 0.0775" mass="0.015"
+            rgba="0.92 0.94 0.97 1" friction="0.55 0.003 0.0001" condim="4" priority="1"/>
+      <geom name="lid" type="cylinder" pos="0 0 0.0776" size="0.026 0.0003" rgba="0.64 0.68 0.72 1" mass="0" contype="0" conaffinity="0"/>
+      <geom name="tab" type="ellipsoid" pos="0.006 0 0.0782" size="0.008 0.004 0.00045" rgba="0.34 0.38 0.41 1" mass="0" contype="0" conaffinity="0"/>
+      <geom name="label" type="cylinder" pos="0 0 -0.042" size="0.02915 0.006" rgba="0.19 0.41 0.65 1" mass="0" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <keyframe>
+    <key name="home" qpos="0.8 -0.58 0.70 0.30 0 1.72  0.290 0 0.0775 1 0 0 0" ctrl="0.8 -0.58 0.70 0.30 0 1.72"/>
+  </keyframe>
+</mujoco>

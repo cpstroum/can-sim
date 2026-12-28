@@ -1,0 +1,35 @@
+import unittest
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent
+
+
+class SceneTests(unittest.TestCase):
+    def test_can_settles_upright_on_table(self):
+        path = ROOT / 'scene.xml'
+        self.assertTrue(path.is_file(), 'Missing SO-101 can scene')
+        m = mujoco.MjModel.from_xml_path(str(path))
+        d = mujoco.MjData(m)
+        mujoco.mj_resetDataKeyframe(m, d, m.key('home').id)
+        size = m.geom('can_collision').size
+        self.assertAlmostEqual(size[0] * 2, 0.058)
+        self.assertAlmostEqual(size[1] * 2, 0.155)
+        self.assertAlmostEqual(float(m.body('can').mass[0]), 0.015)
+        self.assertEqual(m.nu, 6)
+        for _ in range(500):
+            mujoco.mj_step(m, d)
+        self.assertLess(abs(d.body('can').xpos[2] - size[1]), 0.001)
+        self.assertGreater(d.body('can').xmat[8], 0.999)
+        self.assertLess(np.linalg.norm(d.joint('can_free').qvel), 0.002)
+
+    def test_benchmark_detects_a_contact_without_sustained_lift(self):
+        self.assertTrue((ROOT / 'demo.py').is_file(), 'Missing scripted demo')
+        from demo import run
+        result = run()
+        self.assertTrue(result['held_with_both_jaws'], result)
+        self.assertTrue(result['table_contact_during_hold'], result)
+        self.assertLess(result['min_hold_lift_m'], 0.035, result)
+        self.assertEqual(result['outcome'], 'no_sustained_lift', result)
