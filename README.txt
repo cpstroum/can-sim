@@ -25,15 +25,19 @@ lift for two seconds, no table contact during that hold, both-jaw contact for at
 least 95% of the hold, and an upright stationary placement within 20 mm of the
 goal center. Use --require-pass to get a nonzero exit status on task failure.
 
-Verified baseline: both jaws touch, but the can stays in contact with the table
-during the lift attempt and ultimately tips. The result is no_sustained_lift.
-The two unit tests pass; they check settling and that this failure is detected,
-not that the grasp succeeds. Before training, validate jaw clearance and contact
-geometry against the real can and gripper; do not infer real grasp capability
-from the simulated failure alone.
+Verified baseline: the can lifts about 69 mm, holds, carries, and lands upright
+about 3 mm from the goal center (outcome: success). The three unit tests cover
+settling, that success, and that a too-weak grip is still reported as a failure.
+Friction, can mass, and grip force are assumptions, so do not infer real grasp
+capability from this result alone.
+
+Jaw collision: MuJoCo collides a mesh as its convex hull, which fills in the open
+gripper. Each jaw therefore collides as 24 convex pieces (assets/*_col??.stl,
+made by split_jaws.py). See failed-runs/ for the run that exposed this.
 
 Arm MJCF and STL assets: sourced from MarcelloMorettoni/sim2real commit
 43a2ae5caae9da681cc24d6429742b03fede8a10, assets/so101, which credits
-TheRobotStudio/SO-ARM100. Local changes to arm.xml name the two jaw geoms.
+TheRobotStudio/SO-ARM100. Local changes to arm.xml split the two jaw
+collision geoms into named convex pieces.
 Dependencies are pinned in requirements.txt; the isolated environment was built
 with the project-local .tools/uv using /usr/bin/python3 (3.14.4).

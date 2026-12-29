@@ -25,11 +25,14 @@ class SceneTests(unittest.TestCase):
         self.assertGreater(d.body('can').xmat[8], 0.999)
         self.assertLess(np.linalg.norm(d.joint('can_free').qvel), 0.002)
 
-    def test_benchmark_detects_a_contact_without_sustained_lift(self):
-        self.assertTrue((ROOT / 'demo.py').is_file(), 'Missing scripted demo')
+    def test_default_grasp_lifts_and_places_the_can(self):
         from demo import run
         result = run()
-        self.assertTrue(result['held_with_both_jaws'], result)
+        self.assertEqual(result['outcome'], 'success', result)
+
+    def test_benchmark_detects_a_failed_lift(self):
+        from demo import run
+        result = run(force=0.05)
         self.assertTrue(result['table_contact_during_hold'], result)
         self.assertLess(result['min_hold_lift_m'], 0.035, result)
         self.assertEqual(result['outcome'], 'no_sustained_lift', result)

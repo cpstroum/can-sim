@@ -1,6 +1,6 @@
 <mujoco model="SO-101 / slim can">
   <include file="arm.xml"/>
-  <option timestep="0.002" integrator="implicitfast" cone="elliptic"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
   <statistic center="0.15 0 0.13" extent="0.48"/>
   <visual><global azimuth="125" elevation="-22" offwidth="960" offheight="640"/></visual>
   <asset>

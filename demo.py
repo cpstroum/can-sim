@@ -10,7 +10,7 @@ from scipy.optimize import least_squares
 SCENE = Path(__file__).with_name('scene.xml')
 
 
-def run(snapshot=None, debug=False, *, lateral=0.036, depth=0.078, grip=0.40,
+def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
         pitch=0.12, z_offset=0.015, force=0.32):
     m = mj.MjModel.from_xml_path(str(SCENE))
     d, plan = mj.MjData(m), mj.MjData(m)
@@ -44,8 +44,9 @@ def run(snapshot=None, debug=False, *, lateral=0.036, depth=0.078, grip=0.40,
     both_jaws = []
     table_contact = []
     can_geom = m.geom('can_collision').id
-    fixed = m.geom('fixed_jaw').id
-    moving = m.geom('moving_jaw').id
+    # Each jaw collides as several convex pieces (fixed_jaw_00, ...); see README.
+    fixed, moving = ({i for i in range(m.ngeom) if m.geom(i).name.startswith(prefix)}
+                     for prefix in ('fixed_jaw_', 'moving_jaw_'))
     table = m.geom('table').id
 
 
@@ -60,7 +61,7 @@ def run(snapshot=None, debug=False, *, lateral=0.036, depth=0.078, grip=0.40,
                     contacts.add(g2)
                 elif g2 == can_geom:
                     contacts.add(g1)
-            both_jaws.append(fixed in contacts and moving in contacts)
+            both_jaws.append(bool(fixed & contacts) and bool(moving & contacts))
             table_contact.append(table in contacts)
         if snapshot is not None and round(d.time / m.opt.timestep) % 20 == 0:
             snapshot(m, d)
