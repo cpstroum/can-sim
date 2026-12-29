@@ -1,10 +1,11 @@
 # can-sim: teach an SO-101 arm to move a can
 
-Simulation only. Nothing here finds, opens or sends commands to real hardware.
+I want my SO-101 to pick up a slim can and put it on a green circle. I'm starting
+in simulation. Nothing here touches real hardware.
 
-A scripted "expert" picks up a slim can and puts it on a green circle. The
-recorder runs that expert in many randomized scenes and saves the good runs as a
-[LeRobot](https://github.com/huggingface/lerobot) dataset you can train on.
+The plan: script an expert that does the task, run it in lots of randomized
+scenes, and save the good runs as a [LeRobot](https://github.com/huggingface/lerobot)
+dataset I can train on.
 
 ![The scripted expert](baseline.gif)
 
@@ -34,9 +35,11 @@ flowchart TD
 | `split_jaws.py` | One-time tool that fixes the jaw collision shapes | The jaw parts change |
 | `test_scene.py` | Safety net | You change what success means |
 
-The key split: **`demo.py` knows how to do the task. `record.py` decides what world it happens in.**
+**`demo.py` knows how to do the task. `record.py` decides what world it happens in.** If you remember one thing, make it that.
 
 ## Two ways to get training data
+
+I can drive the real arm by hand, or let the sim do the reps. This repo does the reps.
 
 | | Teleop on the real arm | Sim, then real (this repo) |
 |---|---|---|
@@ -45,7 +48,7 @@ The key split: **`demo.py` knows how to do the task. `record.py` decides what wo
 | Cost per demo | Your time | Computer time |
 | Main risk | Too few demos | The sim doesn't match reality |
 
-They combine well: lots of sim demos, plus a smaller set of real ones.
+I plan to use both: lots of sim demos, plus a smaller set of real ones.
 
 ## Run it
 
@@ -61,7 +64,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest -v
 ```
 
-In a headless session or WSL, put `MUJOCO_GL=egl` in front of anything that renders:
+Headless or on WSL? Put `MUJOCO_GL=egl` in front of anything that renders:
 
 ```bash
 MUJOCO_GL=egl .venv/bin/python demo.py --gif baseline.gif
@@ -81,8 +84,9 @@ MUJOCO_GL=egl .venv/bin/python record.py --episodes 50 --out datasets/can-sim
 .venv/bin/python record.py --replay datasets/can-sim
 ```
 
-The replay sends the saved commands to a fresh sim and checks that the can still
-lands on the goal. If the data can't redo the task, a policy can't learn it.
+Always run the replay. It sends the saved commands to a fresh sim and checks that
+the can still lands on the goal. If the data can't redo the task, a policy can't
+learn it.
 
 **What's in each frame (25 per second)**
 
@@ -90,9 +94,9 @@ lands on the goal. If the data can't redo the task, a policy can't learn it.
 - `action`: where the arm is told to be by the next frame
 - `observation.images.front` and `observation.images.wrist`: 320x240 video
 
-Joints are in degrees and the gripper is 0 (closed) to 100 (open), the units
-LeRobot uses for a real SO-101. The joint zeros assume a standard LeRobot
-calibration, so check a few poses against your arm before mixing sim and real data.
+I use LeRobot's units for a real SO-101: joints in degrees, gripper from 0 (closed)
+to 100 (open). The joint zeros assume a standard LeRobot calibration. Check a few
+poses on the real arm before mixing sim and real data.
 
 **What varies between episodes** (set in `sample_scene()` in `record.py`)
 
@@ -107,37 +111,45 @@ calibration, so check a few poses against your arm before mixing sim and real da
 | Cameras | front moves up to 3 cm per axis, wrist up to 4 mm, both tilt slightly |
 | Light | half to full brightness |
 
-`sim_scenes.jsonl` in the dataset folder logs every attempt, failures included.
+Every attempt gets logged in `sim_scenes.jsonl` in the dataset folder. Failures too.
 
-**Not varied:** can size and color, background, table, motor delay, camera
-noise. Expect to add some of these before a policy survives the real world.
+**What I'm not varying yet:** can size and color, background, table, motor delay,
+camera noise. I expect to need some of these before a policy survives the real world.
 
 ## What counts as success
 
-The can lifts at least 35 mm and stays off the table with both jaws touching it
-through the hold (two seconds in `demo.py`, half a second when recording), then
-ends upright and still within 20 mm of the goal center. The can is never attached
-to the hand, teleported or constrained.
+No partial credit. The can has to:
+
+- lift at least 35 mm
+- stay off the table through the hold, with both jaws touching it (two seconds in
+  `demo.py`, half a second when recording)
+- end upright, still, and within 20 mm of the goal center
+
+And no cheating: I never attach the can to the hand, teleport it or constrain it.
 
 The default run lifts about 69 mm and lands about 3 mm from the goal center.
 
 ## Match it to your bench
 
-The can is assumed to be empty: 58 mm across, 155 mm tall, 15 g. Those are
-starting values, not measurements. Measure yours at the height you grip it, then
-update `scene.xml` (cylinder radius, half-height, mass, and the can's center
-height in both the body and the home keyframe), the cosmetic lid, tab and label,
-and the test. Friction and grip force are assumptions too, so don't read
-real grasp ability from the sim alone. It doesn't model denting, recessed rims or
-liquid.
+Measure your can first. I assumed an empty one: 58 mm across, 155 mm tall, 15 g.
+Those are guesses, not measurements.
+
+1. Measure the width where the arm grips it, the total height and the empty weight.
+2. Update `scene.xml`: radius, half-height, mass, and the can's center height in
+   both the body and the home keyframe.
+3. Update the lid, tab and label sizes, and the test.
+
+Friction and grip force are guesses too, so a win in the sim doesn't prove the real
+arm can do it. I also don't model denting, recessed rims or liquid.
 
 ## Notes
 
-- **Jaw collision:** MuJoCo wraps each mesh in its convex hull, which fills in an
-  open gripper. Each jaw is therefore 24 convex pieces. The run that exposed this is in
+- **Jaw collision:** MuJoCo shrink-wraps every mesh, which fills in an open gripper.
+  I split each jaw into 24 convex pieces to keep it open. The run that taught me this:
   [failed-runs/001-convex-hull-jaws](failed-runs/001-convex-hull-jaws/README.md).
-- **Arm files:** from MarcelloMorettoni/sim2real commit
+- **Arm files:** I didn't model the arm. It comes from MarcelloMorettoni/sim2real commit
   `43a2ae5caae9da681cc24d6429742b03fede8a10`, `assets/so101`, which credits
-  TheRobotStudio/SO-ARM100. Local changes to `arm.xml`: jaw collision pieces and a wrist camera.
-- **Live window:** the GLFW viewer couldn't open an X11 display in the original
-  session. Offscreen EGL rendering works.
+  TheRobotStudio/SO-ARM100. I changed two things in `arm.xml`: the jaw collision
+  pieces and a wrist camera.
+- **Live window:** the GLFW viewer couldn't open an X11 display when I tried it.
+  Offscreen EGL rendering works.

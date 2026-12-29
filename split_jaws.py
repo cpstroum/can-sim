@@ -1,13 +1,13 @@
 """One-time tool: cut each gripper jaw into convex pieces (assets/*_col??.stl).
 
-MuJoCo treats every mesh as if it were shrink-wrapped, which fills in the open
-gripper. Wrapping many small pieces keeps the opening open. arm.xml loads the
-pieces; you only rerun this if the jaw parts change. The story is in
-failed-runs/001-convex-hull-jaws.
+MuJoCo shrink-wraps every mesh, which fills in the open gripper. So I wrap lots of
+small pieces instead, and the opening stays open. arm.xml loads the pieces. Only
+rerun this if the jaw parts change. If the number of pieces changes, update the
+mesh and geom lines in arm.xml to match.
+
+The full story: failed-runs/001-convex-hull-jaws
 
 Needs: pip install coacd trimesh
-
-If the number of pieces changes, update the matching mesh and geom lines in arm.xml.
 """
 from pathlib import Path
 

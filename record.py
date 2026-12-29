@@ -1,15 +1,15 @@
-"""The randomizer: run the expert in many different worlds and save the good runs. Simulation only.
+"""The randomizer: run the expert in lots of different worlds and keep the good runs. Sim only.
 
 demo.py knows how to do the task. This file decides what world it happens in:
 
   sample_scene()   picks the random values. Start here to change the variety.
-  apply_scene()    puts them into the simulator
-  attempt()        runs the expert (demo.run) and films it if it succeeded
-  record()         saves the successes as a LeRobot dataset and logs every attempt
-  replay()         proves the saved commands really do move the can
+  apply_scene()    puts them in the sim
+  attempt()        runs the expert (demo.run) and films it if it worked
+  record()         saves the wins as a LeRobot dataset and logs every attempt
+  replay()         proves the saved commands really move the can
 
-Why randomize? The real world will never match the sim exactly. A policy that has
-seen many slightly different worlds is less likely to be thrown by yours.
+Why randomize? My sim will never match the real world exactly. A policy that has
+seen lots of slightly different worlds is less likely to choke on the real one.
 
   python record.py --episodes 50 --out datasets/can-sim     record successful runs
   python record.py --replay datasets/can-sim                re-run the saved commands in the sim
@@ -52,9 +52,9 @@ def from_lerobot(x, m):
 
 
 def sample_scene(seed):
-    """Everything that varies between episodes. Edit these ranges to match your bench.
+    """Everything I vary between episodes. Change these ranges to match your bench.
 
-    The same seed always gives the same scene, so any episode can be recreated.
+    Same seed, same scene, so I can recreate any episode.
     """
     rng = np.random.default_rng(seed)
 
@@ -68,15 +68,15 @@ def sample_scene(seed):
     tucked = np.r_[0., demo.TUCKED, -1.52, 0.3]
     return {
         'seed': seed,
-        # Positions: force the policy to look for the can and goal, not memorize them.
+        # Positions: make the policy look for the can and goal, not memorize them.
         'can_xy': can.tolist(),
         'goal_xy': goal.tolist(),
         'arm_start': (tucked + rng.uniform(-1, 1, 6) * [0.5, 0.05, 0.05, 0.1, 0.1, 0.2]).tolist(),
-        # Physics: we don't know the real values exactly, so cover a range (kg, N*m).
+        # Physics: I don't know the real values, so I cover a range (kg, N*m).
         'can_mass': rng.uniform(0.012, 0.020),
         'friction': rng.uniform(0.45, 0.80),
         'grip_force': rng.uniform(0.30, 0.45),
-        # Visuals: a real camera is never mounted exactly where the sim says (m, rad).
+        # Visuals: my real cameras won't sit exactly where the sim says (m, rad).
         'front_cam_shift': rng.uniform(-0.03, 0.03, 3).tolist(),
         'wrist_cam_shift': rng.uniform(-0.004, 0.004, 3).tolist(),
         'cam_tilt': rng.uniform(-0.04, 0.04, (2, 3)).tolist(),
@@ -88,7 +88,7 @@ def apply_scene(scene, m, d):
     d.qpos[:6] = scene['arm_start']
     d.qpos[6:8] = scene['can_xy']
     m.site('goal').pos[:2] = scene['goal_xy']
-    m.site('start').rgba[3] = 0  # no marker under the can: a real bench will not have one
+    m.site('start').rgba[3] = 0  # hide the start marker: my real bench won't have one
     can = m.body('can').id
     m.body_inertia[can] *= scene['can_mass'] / m.body_mass[can]
     m.body_mass[can] = scene['can_mass']
@@ -116,8 +116,7 @@ def attempt(job):
         commands.append(d.ctrl.copy())
 
     try:
-        # The two-second hold is a benchmark check. Demos use a short one, because long
-        # pauses teach a policy to stand still.
+        # Short hold on purpose. Long pauses can teach a policy to stand still.
         result = demo.run(snapshot, setup=lambda m, d: apply_scene(scene, m, d), from_home=True,
                           force=scene['grip_force'], hold=0.5)
     except RuntimeError as error:
@@ -126,7 +125,7 @@ def attempt(job):
     if result['outcome'] != 'success':
         return info, None
 
-    # Cheaper shadows and no edge smoothing: half the render time without a GPU, same look at this size.
+    # Cheaper shadows, no edge smoothing. Half the render time without a GPU, and it looks the same.
     model.vis.quality.shadowsize, model.vis.quality.offsamples = 1024, 0
     d = mj.MjData(model)
     images = {key: [] for key in CAMERAS}
@@ -139,7 +138,7 @@ def attempt(job):
                 images[key].append(renderer.render().copy())
     return info, {
         'state': to_lerobot(np.array(states[:-1])[:, :6], model),
-        # The action for a frame is where the arm is told to be by the next frame.
+        # Action = where I tell the arm to be by the next frame.
         'action': to_lerobot(np.array(commands[1:]), model),
         **{key: np.array(frames) for key, frames in images.items()},
     }
@@ -158,9 +157,9 @@ def record(args):
         image_writer_threads=4)
     saved = tried = 0
     jobs = ((args.seed + i, args.width, args.height) for i in range(args.episodes * 4))
-    # spawn: the video library and OpenGL do not survive a fork
+    # Use spawn. The video library and OpenGL can break after a fork.
     with get_context('spawn').Pool(args.workers) as pool, open(args.out / SCENES, 'w') as log:
-        # Batches keep finished episodes from piling up in memory.
+        # Work in batches so finished episodes don't pile up in memory.
         while saved < args.episodes and tried < args.episodes * 4:
             batch = [next(jobs) for _ in range(min(args.workers, args.episodes * 4 - tried))]
             for info, episode in pool.map(attempt, batch, chunksize=1):

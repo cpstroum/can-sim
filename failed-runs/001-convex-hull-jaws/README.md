@@ -9,7 +9,7 @@ flaw, so don't read it as evidence about the real SO-101.
 
 I ran `demo.py` with its defaults at commit `d5352f6`. Outcome: `no_sustained_lift`.
 
-- **Close:** the can gets shoved about 15 mm and starts to lean. We haven't lifted anything yet.
+- **Close:** the can gets shoved about 15 mm and starts to lean. I haven't lifted anything yet.
 - **Lift and hold:** both jaws touch the can, but it never leaves the table. Its center rises 4.5 mm at the lowest point of the hold, and that's just the lean.
 - **Carry:** the arm swings toward the goal and the can goes over.
 
@@ -57,9 +57,9 @@ workaround is to cut the part into pieces and wrap each one (`split_jaws.py`).
 **impratio.** MuJoCo's contacts are slightly soft, so a gripped object can creep
 even when friction should hold it. With the jaws fixed but `impratio` at 1, one
 test grasp lifted the can, let it slide 13 mm during the hold, then dropped it
-mid-carry. `impratio` sets how stiffly friction is enforced relative to the
+mid-carry. `impratio` sets how hard MuJoCo enforces friction relative to the
 squeeze. Higher means less creep. It does not make the surfaces grippier. That's
-the friction coefficient, still 0.55, and still a guess until we measure it.
+the friction coefficient, still 0.55, and still a guess until I measure it.
 
 ## The lesson
 

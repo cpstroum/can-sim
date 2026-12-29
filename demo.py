@@ -1,11 +1,12 @@
-"""The expert: one scripted pick and place, then a grade. MuJoCo only; no hardware interface.
+"""The expert: one scripted pick and place, then a grade. MuJoCo only, no real hardware.
 
-This file knows HOW to do the task. It is told exactly where the can is (a real
-robot is not), works out the joint angles to reach it, and follows fixed steps.
+This file knows HOW to do the task. It cheats a little: I tell it exactly where the
+can is, which a real robot never gets. It works out the joint angles and follows
+the same steps every time.
 
-  scene.xml   the world this runs in
-  record.py   calls run() in many randomized scenes to make training data
-  test_scene.py   checks that run() still succeeds
+  scene.xml       the world it runs in
+  record.py       runs it in lots of randomized scenes to make training data
+  test_scene.py   checks that it still works
 """
 import argparse
 import json
@@ -23,17 +24,17 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
         pitch=0.12, z_offset=0.015, force=0.32, setup=None, from_home=False, hold=2.0):
     """Run the scripted pick and place.
 
-    The technique (same in every episode; lengths in meters):
+    The technique. I keep this the same in every episode (lengths in meters):
       lateral, depth   where the can sits in the gripper, sideways and front to back
       z_offset         how far above the can's center to grip
       grip, force      how far the jaw tries to close, and the most torque it may use
       pitch            gripper tilt
       hold             seconds to hold the can in the air
 
-    The world (record.py changes this every episode):
-    setup(m, d) can change the scene (can pose, goal, friction, ...) before it starts.
-    from_home starts the arm at its current pose and reaches for the can, instead of
-    starting with the gripper already lined up on it.
+    The world. record.py changes this every episode:
+      setup(m, d)      edits the scene before it starts (can, goal, friction, ...)
+      from_home        start from the arm's current pose and reach for the can,
+                       not already lined up on it
     """
     m = mj.MjModel.from_xml_path(str(SCENE))
     d, plan = mj.MjData(m), mj.MjData(m)
@@ -70,7 +71,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     both_jaws = []
     table_contact = []
     can_geom = m.geom('can_collision').id
-    # Each jaw collides as several convex pieces (fixed_jaw_00, ...); see README.
+    # I split each jaw into convex pieces (fixed_jaw_00, ...). The README says why.
     fixed, moving = ({i for i in range(m.ngeom) if m.geom(i).name.startswith(prefix)}
                      for prefix in ('fixed_jaw_', 'moving_jaw_'))
     table = m.geom('table').id
@@ -136,12 +137,11 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     if snapshot is not None:
         snapshot(m, d)
     if from_home:
-        # Turn to face the can while still tucked in, then extend straight out, so the
-        # open jaw does not sweep through the can.
+        # Turn first, then reach. Do both at once and the open jaw knocks the can over.
         facing = np.r_[previous[0], TUCKED, previous[4:]]
         motion('reach', home, facing, 1.4)
         motion('reach', facing, previous, 1.4)
-    # The recipe. Every episode runs these steps in this order.
+    # The recipe. Same steps, same order, every time.
     motion('pregrasp', previous, previous, 0.4)
     line('approach', start + height + back, start + height, open_jaw, 1.2)
     advance('close', start + height, grip, 2.4)
@@ -155,7 +155,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     toward_base *= 0.030 / np.linalg.norm(toward_base)
     line('retreat', goal + height, goal + height + toward_base, open_jaw, 0.8)
     motion('settle', previous, previous, 0.6)
-    # The grade. record.py keeps only runs that end in 'success'.
+    # The grade. record.py only keeps 'success'.
     result = {
         'min_hold_lift_m': float(min(held_height)),
         'held_with_both_jaws': sum(both_jaws) >= 0.95 * len(both_jaws),

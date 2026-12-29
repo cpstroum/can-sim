@@ -1,5 +1,8 @@
-"""Safety net: does the can stand still, does the expert in demo.py still succeed, and
-does it still report a failure when the grip is too weak? Run after changing anything.
+"""My safety net. Run it after every change. It checks three things:
+
+  1. The can stands still on its own.
+  2. The expert in demo.py still succeeds.
+  3. A grip that's too weak still gets called a failure.
 """
 import unittest
 from pathlib import Path
