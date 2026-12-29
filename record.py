@@ -65,7 +65,7 @@ def sample_scene(seed):
     can, goal = spot(0.27), spot(0.26)
     while np.linalg.norm(can - goal) < 0.09:  # keep the can off the goal circle
         goal = spot(0.26)
-    tucked = np.r_[0., demo.TUCKED, -1.52, 0.3]
+    tucked = np.r_[0., demo.TUCKED, demo.ROLL, 0.3]
     return {
         'seed': seed,
         # Positions: make the policy look for the can and goal, not memorize them.

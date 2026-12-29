@@ -18,6 +18,7 @@ from scipy.optimize import least_squares
 
 SCENE = Path(__file__).with_name('scene.xml')
 TUCKED = np.array([-1.65, 1.55, 0.22])  # shoulder lift, elbow, wrist flex: gripper level, close in
+ROLL = 1.52  # wrist roll that puts the camera on top. Flip the sign and it hangs 11 mm off the table.
 
 
 def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
@@ -49,7 +50,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     lo, hi = m.actuator_ctrlrange[:5].T
     offset = np.array([lateral, 0., -depth])
     m.actuator_forcerange[m.actuator('gripper').id] = [-force, force]
-    q = np.array([0., -0.5, 0.8, -0.3, -1.52])
+    q = np.array([0., -0.5, 0.8, -0.3, ROLL])
 
     def solve(target):
         """Inverse kinematics: find the joint angles that put the grip point at target."""

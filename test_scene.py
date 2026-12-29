@@ -1,8 +1,9 @@
-"""My safety net. Run it after every change. It checks three things:
+"""My safety net. Run it after every change. It checks four things:
 
   1. The can stands still on its own.
   2. The expert in demo.py still succeeds.
   3. A grip that's too weak still gets called a failure.
+  4. The wrist camera never bumps into anything.
 """
 import unittest
 from pathlib import Path
@@ -42,3 +43,15 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(result['table_contact_during_hold'], result)
         self.assertLess(result['min_hold_lift_m'], 0.035, result)
         self.assertEqual(result['outcome'], 'no_sustained_lift', result)
+
+    def test_wrist_camera_never_touches_anything(self):
+        from demo import run
+        touched = set()
+
+        def watch(m, d):
+            for contact in d.contact:
+                names = [m.geom(int(g)).name for g in contact.geom]
+                touched.update(n for n in names if n.startswith('camera_'))
+
+        run(watch, from_home=True)
+        self.assertEqual(touched, set())

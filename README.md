@@ -179,35 +179,35 @@ camera noise. I expect to need some of these before a policy survives the real w
 
 ## The wrist camera
 
-The sim records wrist video, but you won't see a camera on the arm. In MuJoCo a
-camera is just a viewpoint: a position, an angle and a field of view. No body, no
-weight, nothing to bump into. Mine is `wrist_cam` in `arm.xml`. It rides on the gripper.
+I use an InnoMaker U20CAM-1080P on the
+[one-piece SO-101 mount](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Optional/Wrist_Cam_Mount_32x32_UVC_Module),
+a reprinted gripper part with the camera holder built in. The sim has the same part.
 
-**It doesn't match my real camera yet.** Fix that before recording a big dataset.
-Move the camera later and you re-record everything.
+![The mount in the sim, and what the camera sees](wrist-camera.png)
 
-| | My real camera | The sim today |
+A camera in MuJoCo is just a viewpoint. It has no body, so I add three things in `arm.xml`:
+
+- **What you see:** the printed mount and the camera.
+- **What bumps into things:** four simple shapes around the strap, plate, board and lens.
+- **The viewpoint:** `wrist_cam`, at the front of the lens.
+
+**The camera goes on top.** I roll the wrist (`ROLL` in `demo.py`) so the camera rides
+above the gripper. Roll it the other way and the camera hangs about 11 mm off the table.
+
+| | Where the number comes from | Trust it? |
 |---|---|---|
-| Camera | InnoMaker U20CAM-1080P, 32 x 32 mm board | No body |
-| Field of view | 130° diagonal, 103° to 106° horizontal (listings disagree) | about 91° horizontal, 75° vertical |
-| Lens | 2.8 mm, wide angle, bends straight lines (up to 17% TV distortion) | Perfect pinhole, no distortion |
-| Position and angle | Set by the printed mount | A guess |
-| Weight and collision | Real | Not simulated |
+| Position and 24.8° tilt | The mount's STL | Yes, for a clean print |
+| Field of view: 104° across | [Datasheet](https://github.com/INNO-MAKER/U20CAM-1080P-S1) says 106°, the [Amazon listing](https://www.amazon.de/innomaker-Computer-Raspberry-Support-Windows/dp/B0CNCSFQC1) says both 103° and 106° | Not until I check a photo |
+| Weight: 39 g for the mount and camera | My guess | No. Weigh it |
+| Lens distortion | Not simulated. The real lens bends straight lines, up to 17% | No |
 
-The lens numbers come from the
-[U20CAM-1080P-S1 datasheet](https://github.com/INNO-MAKER/U20CAM-1080P-S1) and the
-[Amazon listing](https://www.amazon.de/innomaker-Computer-Raspberry-Support-Windows/dp/B0CNCSFQC1).
-I haven't measured mine.
+**To do before I record a big dataset.** Change the camera later and you re-record everything.
 
-**To do:**
-
-1. Confirm the mount. Likely match: the
-   [one-piece SO-101 wrist part](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Optional/Wrist_Cam_Mount_32x32_UVC_Module),
-   a reprinted gripper piece with the 32 x 32 camera holder built in.
-2. Add the mount and camera to `arm.xml`, with weight and collision.
-3. Move `wrist_cam` to the real lens position and match the field of view.
-4. Take a real 640x480 photo of something with known dimensions and compare it to the
-   sim. That mode may crop the image, so trust the photo over the datasheet.
+1. Take a 640x480 photo of something with known dimensions, from a known distance.
+2. Compare it to the sim. That mode may crop the image, so trust the photo over the
+   datasheet. Change `fovy` on `wrist_cam` to match.
+3. Check which way is up. The camera board can screw on in four directions.
+4. Decide on distortion: bend the sim images, or straighten the real ones.
 
 ## What counts as success
 
@@ -220,7 +220,7 @@ No partial credit. The can has to:
 
 And no cheating: I never attach the can to the hand, teleport it or constrain it.
 
-The default run lifts about 69 mm and lands about 3 mm from the goal center.
+The default run lifts about 69 mm and lands about 6 mm from the goal center.
 
 ## Match it to your bench
 
@@ -243,6 +243,7 @@ arm can do it. I also don't model denting, recessed rims or liquid.
 - **Arm files:** I didn't model the arm. It comes from MarcelloMorettoni/sim2real commit
   `43a2ae5caae9da681cc24d6429742b03fede8a10`, `assets/so101`, which credits
   TheRobotStudio/SO-ARM100. I changed two things in `arm.xml`: the jaw collision
-  pieces and a wrist camera.
+  pieces and the wrist camera. The camera and its mount come from TheRobotStudio/SO-ARM100
+  commit `141aea7bcac2744d92998e30268c413202a56f96` (Apache 2.0).
 - **Live window:** the GLFW viewer couldn't open an X11 display when I tried it.
   Offscreen EGL rendering works.
