@@ -1,4 +1,12 @@
-"""SO-101 slim-can scripted benchmark. MuJoCo only; no hardware interface."""
+"""The expert: one scripted pick and place, then a grade. MuJoCo only; no hardware interface.
+
+This file knows HOW to do the task. It is told exactly where the can is (a real
+robot is not), works out the joint angles to reach it, and follows fixed steps.
+
+  scene.xml   the world this runs in
+  record.py   calls run() in many randomized scenes to make training data
+  test_scene.py   checks that run() still succeeds
+"""
 import argparse
 import json
 from pathlib import Path
@@ -8,13 +16,30 @@ import numpy as np
 from scipy.optimize import least_squares
 
 SCENE = Path(__file__).with_name('scene.xml')
+TUCKED = np.array([-1.65, 1.55, 0.22])  # shoulder lift, elbow, wrist flex: gripper level, close in
 
 
 def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
-        pitch=0.12, z_offset=0.015, force=0.32):
+        pitch=0.12, z_offset=0.015, force=0.32, setup=None, from_home=False, hold=2.0):
+    """Run the scripted pick and place.
+
+    The technique (same in every episode; lengths in meters):
+      lateral, depth   where the can sits in the gripper, sideways and front to back
+      z_offset         how far above the can's center to grip
+      grip, force      how far the jaw tries to close, and the most torque it may use
+      pitch            gripper tilt
+      hold             seconds to hold the can in the air
+
+    The world (record.py changes this every episode):
+    setup(m, d) can change the scene (can pose, goal, friction, ...) before it starts.
+    from_home starts the arm at its current pose and reaches for the can, instead of
+    starting with the gripper already lined up on it.
+    """
     m = mj.MjModel.from_xml_path(str(SCENE))
     d, plan = mj.MjData(m), mj.MjData(m)
     mj.mj_resetDataKeyframe(m, d, m.key('home').id)
+    if setup is not None:
+        setup(m, d)
     mj.mj_forward(m, d)
     can = d.body('can')
     start = can.xpos.copy()
@@ -26,6 +51,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     q = np.array([0., -0.5, 0.8, -0.3, -1.52])
 
     def solve(target):
+        """Inverse kinematics: find the joint angles that put the grip point at target."""
         nonlocal q
         def error(angles):
             plan.qpos[:5] = angles
@@ -67,6 +93,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
             snapshot(m, d)
 
     def motion(phase, initial, final, seconds):
+        """Move the joint commands smoothly from one pose to another."""
         for i in range(round(seconds / m.opt.timestep)):
             t = (i + 1) * m.opt.timestep / seconds
             s = t * t * (3 - 2 * t)
@@ -79,10 +106,13 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
 
     height = np.array([0., 0., z_offset])
     lift = np.array([0., 0., 0.068])
-    back = np.array([-0.032, 0., 0.01])
+    radial = np.array([start[0], start[1], 0.]) / np.linalg.norm(start[:2])
+    back = -0.032 * radial + np.array([0., 0., 0.01])
     open_jaw = 1.72
     carry_start = start + height + lift
     carry_goal = goal + height + lift
+    if from_home:
+        q[0] = -np.arctan2(start[1], start[0])
     previous = np.r_[solve(start + height + back), open_jaw]
 
     def advance(phase, target, jaw, seconds, subdivisions=1):
@@ -96,14 +126,27 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     def line(phase, a, b, jaw, seconds, n=8):
         advance(phase, [a + (b - a) * i / n for i in range(1, n + 1)], jaw, seconds, n)
 
-    d.qpos[:6] = previous
-    d.ctrl[:] = previous
+    if from_home:
+        home = d.qpos[:6].copy()
+        d.ctrl[:] = home
+    else:
+        d.qpos[:6] = previous
+        d.ctrl[:] = previous
     mj.mj_forward(m, d)
+    if snapshot is not None:
+        snapshot(m, d)
+    if from_home:
+        # Turn to face the can while still tucked in, then extend straight out, so the
+        # open jaw does not sweep through the can.
+        facing = np.r_[previous[0], TUCKED, previous[4:]]
+        motion('reach', home, facing, 1.4)
+        motion('reach', facing, previous, 1.4)
+    # The recipe. Every episode runs these steps in this order.
     motion('pregrasp', previous, previous, 0.4)
     line('approach', start + height + back, start + height, open_jaw, 1.2)
     advance('close', start + height, grip, 2.4)
     line('lift', start + height, carry_start, grip, 1.25)
-    advance('hold', carry_start, grip, 2.0)
+    advance('hold', carry_start, grip, hold)
     line('carry', carry_start, carry_goal, grip, 2.0)
     line('lower', carry_goal, goal + height + np.array([0., 0., 0.002]), grip, 1.25)
     advance('release', goal + height + np.array([0., 0., 0.002]), open_jaw, 0.6)
@@ -112,6 +155,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
     toward_base *= 0.030 / np.linalg.norm(toward_base)
     line('retreat', goal + height, goal + height + toward_base, open_jaw, 0.8)
     motion('settle', previous, previous, 0.6)
+    # The grade. record.py keeps only runs that end in 'success'.
     result = {
         'min_hold_lift_m': float(min(held_height)),
         'held_with_both_jaws': sum(both_jaws) >= 0.95 * len(both_jaws),
@@ -133,7 +177,7 @@ def run(snapshot=None, debug=False, *, lateral=0.022, depth=0.065, grip=0.40,
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--debug', action='store_true')
     p.add_argument('--gif', type=Path, help='render a replay GIF; use MUJOCO_GL=egl in headless WSL')
     p.add_argument('--require-pass', action='store_true', help='exit nonzero unless the task succeeds')

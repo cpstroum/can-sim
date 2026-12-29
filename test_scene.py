@@ -1,3 +1,6 @@
+"""Safety net: does the can stand still, does the expert in demo.py still succeed, and
+does it still report a failure when the grip is too weak? Run after changing anything.
+"""
 import unittest
 from pathlib import Path
 
