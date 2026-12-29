@@ -197,17 +197,53 @@ above the gripper. Roll it the other way and the camera hangs about 11 mm off th
 | | Where the number comes from | Trust it? |
 |---|---|---|
 | Position and 24.8° tilt | The mount's STL | Yes, for a clean print |
-| Field of view: 104° across | [Datasheet](https://github.com/INNO-MAKER/U20CAM-1080P-S1) says 106°, the [Amazon listing](https://www.amazon.de/innomaker-Computer-Raspberry-Support-Windows/dp/B0CNCSFQC1) says both 103° and 106° | Not until I check a photo |
+| Field of view: 104° across | [Datasheet](https://github.com/INNO-MAKER/U20CAM-1080P-S1) says 106°, the [Amazon listing](https://www.amazon.de/innomaker-Computer-Raspberry-Support-Windows/dp/B0CNCSFQC1) says both 103° and 106° | Not until I calibrate |
 | Weight: 39 g for the mount and camera | My guess | No. Weigh it |
 | Lens distortion | Not simulated. The real lens bends straight lines, up to 17% | No |
 
-**To do before I record a big dataset.** Change the camera later and you re-record everything.
+**Still open:** I haven't calibrated yet, and I need to decide on distortion: bend the
+sim images, or straighten the real ones. Do both before recording a big dataset.
+Change the camera later and you re-record everything.
 
-1. Take a 640x480 photo of something with known dimensions, from a known distance.
-2. Compare it to the sim. That mode may crop the image, so trust the photo over the
-   datasheet. Change `fovy` on `wrist_cam` to match.
-3. Check which way is up. The camera board can screw on in four directions.
-4. Decide on distortion: bend the sim images, or straighten the real ones.
+## Calibrate the wrist camera
+
+Do this once. It tells me how wide the camera really sees at 640x480. That mode may
+crop the image, so trust the photo over the datasheet.
+
+1. Focus the lens at gripping distance first. Then leave it alone.
+2. Lay a blank sheet of US Letter paper flat on something dark. No printing needed.
+3. Point the camera straight down at the center, long side running left to right.
+   Start about 15 cm up. All four edges have to show.
+4. Measure from the front of the lens to the paper, to the millimeter if you can.
+5. Take the photo. This is the Windows command, and it needs `requirements-record.txt`:
+
+```bash
+.venv\Scripts\python -c "import cv2; c = cv2.VideoCapture(0, cv2.CAP_DSHOW); c.set(3, 640); c.set(4, 480); [c.read() for _ in range(30)]; ok, f = c.read(); print(ok, f.shape if ok else 'no image'); cv2.imwrite('wrist-photo.png', f) if ok else None"
+```
+
+   Wrong camera or no image? Change the `0` in `VideoCapture(0` to `1`, then `2`.
+
+6. Work out the field of view. `fovy` in degrees is
+   `2 * atan(240 * W / (P * D))`, where `W` is the paper's width (279 mm), `P` is how
+   many pixels wide it looks, and `D` is the distance in mm. Put it on `wrist_cam` in
+   `arm.xml`.
+7. Take a second photo with the camera on its mount and the gripper fingers in view.
+   Compare it to the sim to check which way is up. Keep it as the reference.
+
+If the paper's edges look curved, print a checkerboard and measure the distortion too.
+
+**When to redo it**
+
+| What changed | What to do |
+|---|---|
+| New camera or lens, new resolution, big refocus | The whole thing |
+| Reprinted mount, or camera taken off and put back | Just the fingers photo |
+| Before each real recording or test session | Just the fingers photo. Mounts get bumped |
+| Front camera moved | Put it back on its mark. Tape the spot |
+
+The front camera needs to match too. In the sim it's `bench_cam` in `scene.xml`. Decide
+where the real one goes before recording. The random shifts cover 3 cm per axis, not a
+different spot.
 
 ## What counts as success
 
