@@ -116,6 +116,38 @@ Every attempt gets logged in `sim_scenes.jsonl` in the dataset folder. Failures 
 **What I'm not varying yet:** can size and color, background, table, motor delay,
 camera noise. I expect to need some of these before a policy survives the real world.
 
+## The wrist camera
+
+The sim records wrist video, but you won't see a camera on the arm. In MuJoCo a
+camera is just a viewpoint: a position, an angle and a field of view. No body, no
+weight, nothing to bump into. Mine is `wrist_cam` in `arm.xml`. It rides on the gripper.
+
+**It doesn't match my real camera yet.** Fix that before recording a big dataset.
+Move the camera later and you re-record everything.
+
+| | My real camera | The sim today |
+|---|---|---|
+| Camera | InnoMaker U20CAM-1080P, 32 x 32 mm board | No body |
+| Field of view | 130° diagonal, 103° to 106° horizontal (listings disagree) | 90° horizontal, 75° vertical |
+| Lens | 2.8 mm, wide angle, bends straight lines (up to 17% TV distortion) | Perfect pinhole, no distortion |
+| Position and angle | Set by the printed mount | A guess |
+| Weight and collision | Real | Not simulated |
+
+The lens numbers come from the
+[U20CAM-1080P-S1 datasheet](https://github.com/INNO-MAKER/U20CAM-1080P-S1) and the
+[Amazon listing](https://www.amazon.de/innomaker-Computer-Raspberry-Support-Windows/dp/B0CNCSFQC1).
+I haven't measured mine.
+
+**To do:**
+
+1. Confirm the mount. Likely match: the
+   [one-piece SO-101 wrist part](https://github.com/TheRobotStudio/SO-ARM100/tree/main/Optional/Wrist_Cam_Mount_32x32_UVC_Module),
+   a reprinted gripper piece with the 32 x 32 camera holder built in.
+2. Add the mount and camera to `arm.xml`, with weight and collision.
+3. Move `wrist_cam` to the real lens position and match the field of view.
+4. Take a real 640x480 photo of something with known dimensions and compare it to the
+   sim. That mode may crop the image, so trust the photo over the datasheet.
+
 ## What counts as success
 
 No partial credit. The can has to:
