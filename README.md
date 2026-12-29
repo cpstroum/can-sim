@@ -52,25 +52,86 @@ I plan to use both: lots of sim demos, plus a smaller set of real ones.
 
 ## Run it
 
+I run this on Windows, not WSL. MuJoCo draws straight on the GPU there, and the arm
+and camera plug in over USB without extra setup. WSL often falls back to drawing on
+the CPU, which is much slower.
+
+You need Python 3.12, 3.13 or 3.14.
+
+### Windows (Command Prompt)
+
+Set it up once:
+
+```bash
+python -m venv .venv
+```
+
+```bash
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Run the expert. You want to see `"outcome": "success"`:
+
+```bash
+.venv\Scripts\python demo.py
+```
+
+Run the tests:
+
+```bash
+.venv\Scripts\python -m unittest -v
+```
+
+Film it:
+
+```bash
+.venv\Scripts\python demo.py --gif baseline.gif
+```
+
+Check that the GPU does the drawing. This should print the name of your graphics card:
+
+```bash
+.venv\Scripts\python -c "import mujoco; from OpenGL import GL; c = mujoco.GLContext(64, 64); c.make_current(); print(GL.glGetString(GL.GL_RENDERER).decode())"
+```
+
+### Linux or WSL
+
+Same steps, two differences:
+
+- Use `.venv/bin/python` instead of `.venv\Scripts\python`.
+- No screen, or on WSL? Put `MUJOCO_GL=egl` in front of anything that draws.
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 ```bash
-.venv/bin/python demo.py
-```
-
-```bash
-.venv/bin/python -m unittest -v
-```
-
-Headless or on WSL? Put `MUJOCO_GL=egl` in front of anything that renders:
-
-```bash
 MUJOCO_GL=egl .venv/bin/python demo.py --gif baseline.gif
 ```
 
+If the GPU check prints `llvmpipe`, the CPU is doing the drawing.
+
 ## Record training data
+
+### Windows (Command Prompt)
+
+```bash
+.venv\Scripts\python -m pip install -r requirements-record.txt
+```
+
+```bash
+.venv\Scripts\python record.py --episodes 50 --out datasets\can-sim
+```
+
+```bash
+.venv\Scripts\python record.py --replay datasets\can-sim
+```
+
+Recording doesn't need PyTorch on the GPU. Training does, and the default Windows
+install of PyTorch is CPU only. Before training, get the CUDA install command from
+[pytorch.org](https://pytorch.org/get-started/locally/).
+
+### Linux or WSL
 
 ```bash
 .venv/bin/pip install -r requirements-record.txt
@@ -128,7 +189,7 @@ Move the camera later and you re-record everything.
 | | My real camera | The sim today |
 |---|---|---|
 | Camera | InnoMaker U20CAM-1080P, 32 x 32 mm board | No body |
-| Field of view | 130° diagonal, 103° to 106° horizontal (listings disagree) | 90° horizontal, 75° vertical |
+| Field of view | 130° diagonal, 103° to 106° horizontal (listings disagree) | about 91° horizontal, 75° vertical |
 | Lens | 2.8 mm, wide angle, bends straight lines (up to 17% TV distortion) | Perfect pinhole, no distortion |
 | Position and angle | Set by the printed mount | A guess |
 | Weight and collision | Real | Not simulated |

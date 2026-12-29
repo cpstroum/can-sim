@@ -14,7 +14,7 @@ seen lots of slightly different worlds is less likely to choke on the real one.
   python record.py --episodes 50 --out datasets/can-sim     record successful runs
   python record.py --replay datasets/can-sim                re-run the saved commands in the sim
 
-Needs requirements-record.txt. In a headless session set MUJOCO_GL=egl.
+Needs requirements-record.txt. On Linux without a screen, set MUJOCO_GL=egl.
 """
 import argparse
 import json
